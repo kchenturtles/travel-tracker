@@ -128,6 +128,8 @@ function buildYear(cfg) {
   // nights only count as "together" from together_since on (the first night together)
   y.ts = DATA.together_since ? Math.round((utc(DATA.together_since) - y.d0) / DAY) : -Infinity;
   y.tog = y.night.him.map((h, i) => (i <= y.known && i >= y.ts && h === y.night.me[i] ? h : null));
+  // miles between where each of us slept, every night (for the graph under the timeline)
+  y.dist = y.night.him.map((h, i) => Math.round(milesBetween(h, y.night.me[i])));
   // arcs: each leg bows to the left of its direction of travel, so there-and-back makes a loop
   const cnt = {};
   for (const l of y.legs) {
@@ -264,10 +266,8 @@ function computeStats(y) {
       st.byPlace[h] = (st.byPlace[h] || 0) + 1;
     }
   }
-  // together / apart only counts nights from together_since on
-  const s0 = clamp(y.ts, 0, n);
-  st.since = n - s0;
-  st.apart = st.since - st.tog;
+  // "together" starts at together_since; every other night, before then too, counts as apart
+  st.apart = n - st.tog;
   const streak = (pred) => {
     let best = [0, 0],
       s = null;
@@ -282,7 +282,7 @@ function computeStats(y) {
     return best;
   };
   st.longTog = streak((i) => y.tog[i] != null);
-  st.longApart = streak((i) => i >= s0 && y.tog[i] == null);
+  st.longApart = streak((i) => y.tog[i] == null);
   st.flights = { him: 0, me: 0, all: 0 };
   st.miles = { him: 0, me: 0 };
   const routes = {};
@@ -348,7 +348,7 @@ function renderYear() {
       "Flights",
       st.flights.all ? `${DATA.people.him} ${st.flights.him} · ${DATA.people.me} ${st.flights.me}` : "",
     ],
-    [st.tog, "Nights together", st.since ? `of ${st.since}` : ""],
+    [st.tog, "Nights together", st.n ? `of ${st.n}` : ""],
     [
       miles ? "~" + r100(miles) : "0",
       "Miles flown",
@@ -479,6 +479,7 @@ function renderTimeline() {
   $("#trHim").innerHTML = lane(y.night.him);
   $("#trMe").innerHTML = lane(y.night.me);
   $("#trTog").innerHTML = lane(y.tog, true);
+  renderDist();
   const ticks = (p) =>
     y.legs
       .filter((l) => l.idx != null && (l.who === p || l.who === "both"))
@@ -527,6 +528,80 @@ function renderTimeline() {
           : "");
 }
 
+/* ---------- miles-apart graph, under the timeline ---------- */
+const miText = (d) => d.toLocaleString("en-US") + " mi";
+// a round number just above the farthest we were apart, for the top of the graph
+function niceTop(v) {
+  if (v <= 0) return 100;
+  const p = Math.pow(10, Math.floor(Math.log10(v))),
+    f = v / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 3 ? 3 : f <= 5 ? 5 : 10) * p;
+}
+function renderDist() {
+  const y = Y,
+    N = y.N,
+    K = y.known,
+    el = $("#trDist");
+  if (K < 0) {
+    el.innerHTML = "";
+    return;
+  }
+  const top = niceTop(Math.max(0, ...y.dist.slice(0, K + 1)));
+  y.distTop = top;
+  const Yv = (d) => (100 - (d / top) * 100).toFixed(2);
+  // a step line: each night is flat across its own day
+  const steps = (a, b) => {
+    let line = "";
+    for (let i = a; i <= b; i++) line += `${i === a ? "M" : "L"}${i} ${Yv(y.dist[i])}H${i + 1}`;
+    return { line, area: `M${a} 100${line.replace(/^M/, "L")}V100Z` };
+  };
+  const cut = clamp(y.today, -1, K),
+    past = cut >= 0 ? steps(0, cut) : null,
+    ahead = cut < K ? steps(cut + 1, K) : null,
+    path = (p, cls) =>
+      p
+        ? `<path class="da${cls}" d="${p.area}"/><path class="dl${cls}" d="${p.line}" vector-effect="non-scaling-stroke"/>`
+        : "";
+  el.innerHTML =
+    `<span class="dist-grid" style="top:0"></span><span class="dist-grid" style="top:50%"></span><span class="dist-axis">${miText(top)}</span>` +
+    `<svg viewBox="0 0 ${N} 100" preserveAspectRatio="none" aria-hidden="true">${path(past, "")}${path(ahead, " ahead")}` +
+    `<line class="dbase" x1="0" y1="100" x2="${N}" y2="100" vector-effect="non-scaling-stroke"/></svg>` +
+    `<i class="dist-dot" id="distDot" hidden></i><span class="dist-tip" id="distTip" hidden></span>`;
+  invalidate(); // puts the dot back on the line after a redraw
+}
+// what the graph says about one night, in words
+function distWords(i) {
+  const d = Y.dist[i];
+  return `${lDate(i)} · ${Y.tog[i] != null ? "together" : d === 0 ? "same city" : miText(d) + " apart"}`;
+}
+function placeDistDot(xPct) {
+  const dot = $("#distDot");
+  if (!dot) return;
+  if (S.day < 0 || Y.distTop == null) {
+    dot.hidden = true;
+    return;
+  }
+  dot.hidden = false;
+  dot.style.left = xPct + "%";
+  dot.style.top = (100 - (Y.dist[S.day] / Y.distTop) * 100).toFixed(2) + "%";
+}
+function showDistTip(e) {
+  const tip = $("#distTip");
+  if (!tip || Y.known < 0) return;
+  const r = $("#trDist").getBoundingClientRect(),
+    f = clamp((e.clientX - r.left) / r.width, 0, 0.9999),
+    i = Math.floor(f * Y.N);
+  if (i > Y.known) {
+    tip.hidden = true;
+    return;
+  }
+  tip.hidden = false;
+  tip.textContent = distWords(i);
+  tip.style.left = (f * 100).toFixed(2) + "%";
+  // keep the tip inside the graph at both ends
+  tip.style.transform = `translateX(${f < 0.12 ? "0" : f > 0.88 ? "-100%" : "-50%"})`;
+}
+
 function sinceHTML() {
   if (!DATA.together_since) return "";
   const s0 = new Date(utc(DATA.together_since)),
@@ -564,7 +639,7 @@ function renderStats() {
   };
   const run = ([a, b]) => (b > a ? `<b>${b - a} nights</b>, ${lDate(a)} to ${lDate(b - 1)}` : "none");
   el.innerHTML = `<div class="eyebrow">Together &amp; apart</div>
-    <div class="big3"><div><b style="color:var(--tog-ink)">${st.tog}</b><span>Together</span></div><div><b>${st.apart}</b><span>Apart</span></div><div><b>${st.since ? Math.round((st.tog / st.since) * 100) : 0}%</b><span>Of the nights</span></div></div>
+    <div class="big3"><div><b style="color:var(--tog-ink)">${st.tog}</b><span>Together</span></div><div><b>${st.apart}</b><span>Apart</span></div><div><b>${Math.round((st.tog / st.n) * 100)}%</b><span>Of the nights</span></div></div>
     ${bars ? `<div class="eyebrow" style="font-size:11px;margin-top:4px">Where we were together</div>${bars}` : ""}
     <div class="fine">Longest together: ${run(st.longTog)}.<br>Longest apart: ${run(st.longApart)}.${st.topRoute ? `<br>Most-flown route: <b>${esc(st.topRoute[0])}</b>, ${st.topRoute[1]} times.` : ""}</div>
     <hr class="rule"><div class="eyebrow" style="font-size:11px">Where each of us slept, ${st.n} nights</div>${stack("him")}${stack("me")}${sinceHTML() ? '<hr class="rule">' + sinceHTML() : ""}`;
@@ -853,6 +928,7 @@ function draw() {
       fr = S.ms == null ? 0.5 : clamp(S.ms / (dur || 1), 0, 1),
       x = ((S.day + fr) / Y.N) * 100;
     cur.style.left = x.toFixed(3) + "%";
+    placeDistDot(x.toFixed(3));
     veil.hidden = !S.playing;
     veil.style.left = x.toFixed(3) + "%";
     const sl = $("#scrub");
@@ -1257,6 +1333,11 @@ function start() {
   });
   sc.addEventListener("pointermove", (e) => {
     if (sc.dataset.drag) scAt(e);
+    if (!sc.disabled) showDistTip(e);
+  });
+  sc.addEventListener("pointerleave", () => {
+    const tip = $("#distTip");
+    if (tip) tip.hidden = true;
   });
   const scUp = () => {
     delete sc.dataset.drag;

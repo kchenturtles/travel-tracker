@@ -1444,3 +1444,77 @@ input:focus-visible,
     padding: 18px;
   }
 }
+
+/* ---------- Miles-apart graph under the timeline ---------- */
+.tl-row.dist {
+  margin-top: 22px;
+}
+.tl-row.dist .tl-track {
+  height: 56px;
+}
+.dist-ic {
+  font-size: 15px;
+  color: var(--mute);
+  width: 20px;
+  text-align: center;
+}
+#trDist svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+#trDist .da {
+  fill: var(--line);
+}
+#trDist .dl {
+  fill: none;
+  stroke: var(--soft);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+#trDist .ahead {
+  opacity: 0.45;
+}
+#trDist .dbase {
+  stroke: var(--line2);
+  stroke-width: 1;
+}
+.dist-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--line);
+}
+.dist-axis {
+  position: absolute;
+  right: 0;
+  top: -17px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--dim);
+}
+.dist-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 2px solid var(--panel);
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+.dist-tip {
+  position: absolute;
+  top: -30px;
+  padding: 3px 9px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--panel);
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+  z-index: 2;
+  pointer-events: none;
+}
