@@ -129,7 +129,8 @@ function buildYear(cfg) {
   y.ts = DATA.together_since ? Math.round((utc(DATA.together_since) - y.d0) / DAY) : -Infinity;
   y.tog = y.night.him.map((h, i) => (i <= y.known && i >= y.ts && h === y.night.me[i] ? h : null));
   // miles between where each of us slept, every night (for the graph under the timeline)
-  y.dist = y.night.him.map((h, i) => Math.round(milesBetween(h, y.night.me[i])));
+  // rounded to the nearest 10, the same number the "On this night" card shows
+  y.dist = y.night.him.map((h, i) => Math.round(milesBetween(h, y.night.me[i]) / 10) * 10);
   // arcs: each leg bows to the left of its direction of travel, so there-and-back makes a loop
   const cnt = {};
   for (const l of y.legs) {
@@ -556,11 +557,14 @@ function renderDist() {
     top = niceTop(far);
   y.distTop = top;
   // summary: farthest night, and the average on nights apart
-  const apartMiles = known.filter((d, i) => y.tog[i] == null && d > 0),
+  // "apart" means the same nights the Together & apart card counts: every night not together
+  const apartMiles = known.filter((d, i) => y.tog[i] == null),
     avg = apartMiles.length ? Math.round(apartMiles.reduce((a, b) => a + b, 0) / apartMiles.length / 10) * 10 : 0;
   $("#distSum").innerHTML = far
-    ? `<span>Farthest <b>${miText(far)}</b> · ${lDate(known.indexOf(far))}</span><span>Average night apart <b>${miText(avg)}</b></span>`
-    : `<span>Never apart so far 💜</span>`;
+    ? `<span>Farthest <b>${miText(far)}</b> · ${lDate(known.indexOf(far))}</span><span><b>${y.stats.apart}</b> nights apart, <b>${miText(avg)}</b> on average</span>`
+    : y.stats.apart
+      ? `<span><b>${y.stats.apart}</b> nights apart, always in the same city</span>`
+      : `<span>Never apart so far 💜</span>`;
   const Yv = (d) => (100 - (d / top) * 100).toFixed(2);
   // a step line: each night is flat across its own day
   const steps = (a, b) => {
@@ -1023,7 +1027,7 @@ function renderNight() {
     m = y.night.me[i],
     tog = y.tog[i] != null,
     ms = y.d0 + i * DAY,
-    mi = Math.round(milesBetween(h, m) / 10) * 10;
+    mi = y.dist[i];
   const when = i > y.today ? " · still ahead" : i === y.today ? " · today" : "",
     legs = y.dayLegs[i];
   if (document.activeElement !== pk) pk.value = iso(i);
