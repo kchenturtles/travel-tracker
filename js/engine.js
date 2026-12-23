@@ -530,6 +530,7 @@ function renderTimeline() {
 
 /* ---------- miles-apart graph (its own card, under the map) ---------- */
 const miText = (d) => d.toLocaleString("en-US") + " mi";
+const miShort = (d) => (d >= 1000 ? +(d / 1000).toFixed(1) + "k" : String(d)); // for phones
 // a round number just above the farthest we were apart, for the top of the graph
 function niceTop(v) {
   if (v <= 0) return 100;
@@ -599,7 +600,7 @@ function renderDist() {
   el.innerHTML =
     lines +
     `<span class="dist-grid" style="top:0"></span><span class="dist-grid" style="top:50%"></span>` +
-    `<span class="dist-axis" style="top:0">${miText(top)}</span><span class="dist-axis" style="top:50%">${miText(top / 2)}</span>` +
+    `<span class="dist-axis" style="top:0"><b>${miText(top)}</b><i>${miShort(top)}</i></span><span class="dist-axis" style="top:50%"><b>${miText(top / 2)}</b><i>${miShort(top / 2)}</i></span>` +
     `<svg viewBox="0 0 ${N} 100" preserveAspectRatio="none" aria-hidden="true">${path(past, "")}${path(ahead, " ahead")}` +
     `<line class="dbase" x1="0" y1="100" x2="${N}" y2="100" vector-effect="non-scaling-stroke"/></svg>` +
     `<i class="dist-veil" id="distVeil" hidden></i><i class="dist-cur" id="distCur" hidden></i><i class="dist-dot" id="distDot" hidden></i><span class="dist-tip" id="distTip" hidden></span>`;

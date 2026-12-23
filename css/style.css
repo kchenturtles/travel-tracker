@@ -1446,8 +1446,23 @@ input:focus-visible,
 }
 
 /* ---------- Miles-apart card ---------- */
+.leftcol {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
 .dist-card {
-  padding: 22px 24px 20px;
+  /* same side padding and label column as the timeline, so the days line up */
+  padding: 22px 20px 20px;
+  --lab: 126px;
+}
+.dist-head {
+  padding: 0 4px;
+}
+.dist-row {
+  display: grid;
+  grid-template-columns: var(--lab) minmax(0, 1fr);
 }
 .dist-head {
   display: flex;
@@ -1466,10 +1481,6 @@ input:focus-visible,
 }
 .dist-sum b {
   color: var(--ink);
-}
-.dist-plot {
-  /* room on the right for the mile labels */
-  padding-right: 62px;
 }
 .dist-months {
   position: relative;
@@ -1528,7 +1539,7 @@ input:focus-visible,
 }
 .dist-axis {
   position: absolute;
-  left: calc(100% + 8px);
+  right: calc(100% + 10px);
   transform: translateY(-50%);
   font-family: var(--mono);
   font-size: 11px;
@@ -1573,9 +1584,19 @@ input:focus-visible,
   z-index: 2;
   pointer-events: none;
 }
+.dist-axis i {
+  display: none;
+  font-style: normal;
+}
 @media (max-width: 640px) {
   .dist-card {
-    padding: 18px 16px 16px;
+    --lab: 40px;
+  }
+  .dist-axis b {
+    display: none;
+  }
+  .dist-axis i {
+    display: inline;
   }
   .dist-track {
     height: 96px;
