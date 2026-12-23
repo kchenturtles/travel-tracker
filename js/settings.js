@@ -16,6 +16,11 @@ const SETTINGS = {
   // at least minMsPerDay and at most maxMsPerDay.
   staying: { stretchMs: 4200, minMsPerDay: 60, maxMsPerDay: 210 },
 
+  // Quiet days the two of you spend together go by slower than days apart.
+  // Each one takes `slowerBy` times as long as a normal quiet day,
+  // kept between minMsPerDay and maxMsPerDay. Bigger numbers = slower.
+  together: { slowerBy: 3, minMsPerDay: 350, maxMsPerDay: 700 },
+
   // How long playback pauses on a monthly anniversary.
   anniversaryPauseMs: 1300,
 

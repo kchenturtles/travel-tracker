@@ -168,7 +168,9 @@ function buildYear(cfg) {
     let k = i;
     while (k < y.N && !y.dayLegs[k].length) k++;
     const ms = clamp(SETTINGS.staying.stretchMs / (k - i), SETTINGS.staying.minMsPerDay, SETTINGS.staying.maxMsPerDay);
-    for (let q = i; q < k; q++) y.idleMs[q] = ms;
+    const T = SETTINGS.together;
+    for (let q = i; q < k; q++)
+      y.idleMs[q] = y.tog[q] ? clamp(ms * T.slowerBy, T.minMsPerDay, T.maxMsPerDay) : ms;
     i = k;
   }
   y.anniv = {};
