@@ -1298,3 +1298,149 @@ input:focus-visible,
   color: var(--me-ink) !important;
   font-weight: 700;
 }
+
+/* ---------- "Edit trips" box ---------- */
+.editor {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow-y: auto;
+  background: rgba(91, 74, 107, 0.28);
+}
+.editor[hidden] {
+  display: none;
+}
+.ed-box {
+  width: 100%;
+  max-width: 640px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.ed-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ed-top h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 28px;
+}
+.ed-form,
+.ed-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 14px;
+  align-items: end;
+}
+.ed-form > .eyebrow,
+.ed-form .wide {
+  grid-column: 1 / -1;
+}
+.ed-grid[hidden] {
+  display: none;
+}
+.ed-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--soft);
+  min-width: 0;
+}
+.ed-form label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+.ed-form input:not([type="checkbox"]):not([type="color"]),
+.ed-form select {
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--panel);
+  border: 2px solid var(--line2);
+  border-radius: 12px;
+  padding: 8px 10px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.ed-form input:disabled {
+  opacity: 0.45;
+}
+.ed-form input[type="color"] {
+  width: 100%;
+  height: 40px;
+  border: 2px solid var(--line2);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 2px 4px;
+  box-sizing: border-box;
+}
+.ed-leg {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.ed-leg .d {
+  font-family: var(--mono);
+  color: var(--mute);
+  flex: none;
+}
+.ed-leg span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.ed-leg .tbtn {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.ed-place summary {
+  cursor: pointer;
+  font-weight: 800;
+  color: var(--soft);
+  margin-bottom: 12px;
+}
+.ed-msg {
+  margin: 0;
+  font-weight: 700;
+  color: var(--tog-ink);
+}
+.ed-msg.bad {
+  color: var(--me-ink);
+}
+.ed-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  border-top: 2px solid var(--line);
+  padding-top: 16px;
+}
+.ed-save p {
+  margin: 0;
+  flex-basis: 100%;
+  color: var(--mute);
+}
+@media (max-width: 520px) {
+  .ed-form,
+  .ed-grid {
+    grid-template-columns: 1fr;
+  }
+  .ed-box {
+    padding: 18px;
+  }
+}

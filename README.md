@@ -19,12 +19,18 @@ from this folder.
 | `js/art.js` | The drawings: turtles, heart, plane, car, train. | If you want new drawings |
 | `index.html` | The page's skeleton and its headings. | Rarely |
 | `js/engine.js` | The workings. | No need |
+| `js/editor.js` | The "Edit trips" box on the page. | No need |
 | `js/loader.js`, `js/lock.js`, `lock.html` | Loading the trip list, and the optional password lock. | No need |
 | `js/map-outline.js` | The map's outline. | No |
 
 ## Updating trips
 
-Open `data/trips.json` in any text editor. Save, then reload the page.
+The quickest way is the **✎ Edit trips** button on the page. It can add a leg
+(to a journey you have, or a new one), remove a leg, and add a place. Changes
+show straight away but only last until the tab is closed. To keep them, press
+**Save locked file** and upload it over `data/trips.locked.json`.
+
+You can also open `data/trips.json` in any text editor. Save, then reload the page.
 
 ### Add a leg
 

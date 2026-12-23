@@ -83,7 +83,7 @@ function milesBetween(a, b) {
 
 /* ---------- build one year from the trip list ---------- */
 function buildYear(cfg) {
-  const y = { cfg, year: cfg.year, d0: utc(cfg.from) };
+  const y = { cfg, year: cfg.year, label: cfg.all ? "All time" : String(cfg.year), d0: utc(cfg.from) };
   y.N = Math.round((utc(cfg.to) - y.d0) / DAY) + 1;
   const t = new Date();
   y.today = Math.round((Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) - y.d0) / DAY);
@@ -125,7 +125,9 @@ function buildYear(cfg) {
   const lastLeg = Math.max(-1, ...y.legs.filter((l) => l.idx != null).map((l) => l.idx));
   y.known = Math.min(y.N - 1, Math.max(lastLeg, y.today));
   if (y.known < 0) y.known = -1;
-  y.tog = y.night.him.map((h, i) => (i <= y.known && h === y.night.me[i] ? h : null));
+  // nights only count as "together" from together_since on (the first night together)
+  y.ts = DATA.together_since ? Math.round((utc(DATA.together_since) - y.d0) / DAY) : -Infinity;
+  y.tog = y.night.him.map((h, i) => (i <= y.known && i >= y.ts && h === y.night.me[i] ? h : null));
   // arcs: each leg bows to the left of its direction of travel, so there-and-back makes a loop
   const cnt = {};
   for (const l of y.legs) {
@@ -257,12 +259,15 @@ function computeStats(y) {
       m = y.night.me[i];
     st.him[h] = (st.him[h] || 0) + 1;
     st.me[m] = (st.me[m] || 0) + 1;
-    if (h === m) {
+    if (y.tog[i] != null) {
       st.tog++;
       st.byPlace[h] = (st.byPlace[h] || 0) + 1;
     }
   }
-  st.apart = n - st.tog;
+  // together / apart only counts nights from together_since on
+  const s0 = clamp(y.ts, 0, n);
+  st.since = n - s0;
+  st.apart = st.since - st.tog;
   const streak = (pred) => {
     let best = [0, 0],
       s = null;
@@ -277,7 +282,7 @@ function computeStats(y) {
     return best;
   };
   st.longTog = streak((i) => y.tog[i] != null);
-  st.longApart = streak((i) => y.tog[i] == null);
+  st.longApart = streak((i) => i >= s0 && y.tog[i] == null);
   st.flights = { him: 0, me: 0, all: 0 };
   st.miles = { him: 0, me: 0 };
   const routes = {};
@@ -297,7 +302,8 @@ function computeStats(y) {
 }
 
 /* ---------- static parts for a year ---------- */
-const sDate = (i) => fmt(Y.d0 + i * DAY, { month: "numeric", day: "numeric" });
+const sDate = (i) =>
+  fmt(Y.d0 + i * DAY, Y.cfg.all ? { month: "numeric", day: "numeric", year: "2-digit" } : { month: "numeric", day: "numeric" });
 const iso = (i) => new Date(Y.d0 + i * DAY).toISOString().slice(0, 10);
 const lDate = (i) => fmt(Y.d0 + i * DAY, { month: "short", day: "numeric" });
 function flightChip(l) {
@@ -323,9 +329,16 @@ function renderYear() {
     st = y.stats,
     tg = y.cfg.tagline || ["", ""];
   $("#tagline").innerHTML = `${esc(tg[0])} <em>${esc(tg[1] || "")}</em>`;
+  const end = y.d0 + (y.N - 1) * DAY,
+    oneYear = fmt(y.d0, { year: "numeric" }) === fmt(end, { year: "numeric" });
   $("#eyebrow").textContent =
-    `${fmt(y.d0, { month: "long" })} to ${fmt(y.d0 + (y.N - 1) * DAY, { month: "long" })} ${y.year} · ${DATA.people.him} & ${DATA.people.me}`;
-  document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-selected", String(+b.dataset.y === y.year)));
+    (oneYear
+      ? `${fmt(y.d0, { month: "long" })} to ${fmt(end, { month: "long", year: "numeric" })}`
+      : `${fmt(y.d0, { month: "long", year: "numeric" })} to ${fmt(end, { month: "long", year: "numeric" })}`) +
+    ` · ${DATA.people.him} & ${DATA.people.me}`;
+  document
+    .querySelectorAll(".tab")
+    .forEach((b) => b.setAttribute("aria-selected", String(b.dataset.y === String(y.year))));
   const miles = st.miles.him + st.miles.me,
     r100 = (v) => (Math.round(v / 100) * 100).toLocaleString("en-US");
   $("#tiles").innerHTML = [
@@ -335,7 +348,7 @@ function renderYear() {
       "Flights",
       st.flights.all ? `${DATA.people.him} ${st.flights.him} · ${DATA.people.me} ${st.flights.me}` : "",
     ],
-    [st.tog, "Nights together", st.n ? `of ${st.n}` : ""],
+    [st.tog, "Nights together", st.since ? `of ${st.since}` : ""],
     [
       miles ? "~" + r100(miles) : "0",
       "Miles flown",
@@ -480,7 +493,12 @@ function renderTimeline() {
   const narrow = tw / (N / 30.4) < 44;
   while (cur <= y.d0 + (N - 1) * DAY) {
     const i = (cur - y.d0) / DAY;
-    m += `<div class="month" style="left:${pct(i)}"><span>${fmt(cur, { month: narrow ? "narrow" : "short" }).toUpperCase()}</span></div>`;
+    // on All time, each January shows its year instead
+    const lab =
+      y.cfg.all && new Date(cur).getUTCMonth() === 0
+        ? (narrow ? "’" + fmt(cur, { year: "2-digit" }) : fmt(cur, { year: "numeric" }))
+        : fmt(cur, { month: narrow ? "narrow" : "short" }).toUpperCase();
+    m += `<div class="month" style="left:${pct(i)}"><span>${lab}</span></div>`;
     const c = new Date(cur);
     cur = Date.UTC(c.getUTCFullYear(), c.getUTCMonth() + 1, 1);
   }
@@ -499,7 +517,7 @@ function renderTimeline() {
   }
   $("#tlNote").innerHTML =
     y.known < 0
-      ? `<span>${y.year} hasn’t started yet.</span>`
+      ? `<span>${y.label} hasn’t started yet.</span>`
       : [...used]
           .map((c) => `<span><i class="sw" style="background:${DATA.places[c].color}"></i>${esc(nameOf(c))}</span>`)
           .join("") +
@@ -529,7 +547,7 @@ function renderStats() {
     st = y.stats,
     el = $("#stats");
   if (!st.n) {
-    el.innerHTML = `<div class="eyebrow">Together &amp; apart</div><div class="fine">Nothing to count for ${y.year} yet. It starts with both of you in <b>${esc(nameOf(y.cfg.start.him))}</b>${y.cfg.start.him === y.cfg.start.me ? ", together" : ""}.</div>${sinceHTML()}`;
+    el.innerHTML = `<div class="eyebrow">Together &amp; apart</div><div class="fine">Nothing to count for ${y.label} yet. It starts with both of you in <b>${esc(nameOf(y.cfg.start.him))}</b>${y.cfg.start.him === y.cfg.start.me ? ", together" : ""}.</div>${sinceHTML()}`;
     return;
   }
   const mx = Math.max(1, ...Object.values(st.byPlace));
@@ -546,7 +564,7 @@ function renderStats() {
   };
   const run = ([a, b]) => (b > a ? `<b>${b - a} nights</b>, ${lDate(a)} to ${lDate(b - 1)}` : "none");
   el.innerHTML = `<div class="eyebrow">Together &amp; apart</div>
-    <div class="big3"><div><b style="color:var(--tog-ink)">${st.tog}</b><span>Together</span></div><div><b>${st.apart}</b><span>Apart</span></div><div><b>${Math.round((st.tog / st.n) * 100)}%</b><span>Of the nights</span></div></div>
+    <div class="big3"><div><b style="color:var(--tog-ink)">${st.tog}</b><span>Together</span></div><div><b>${st.apart}</b><span>Apart</span></div><div><b>${st.since ? Math.round((st.tog / st.since) * 100) : 0}%</b><span>Of the nights</span></div></div>
     ${bars ? `<div class="eyebrow" style="font-size:11px;margin-top:4px">Where we were together</div>${bars}` : ""}
     <div class="fine">Longest together: ${run(st.longTog)}.<br>Longest apart: ${run(st.longApart)}.${st.topRoute ? `<br>Most-flown route: <b>${esc(st.topRoute[0])}</b>, ${st.topRoute[1]} times.` : ""}</div>
     <hr class="rule"><div class="eyebrow" style="font-size:11px">Where each of us slept, ${st.n} nights</div>${stack("him")}${stack("me")}${sinceHTML() ? '<hr class="rule">' + sinceHTML() : ""}`;
@@ -807,7 +825,8 @@ function draw() {
     );
     el.firstChild.classList.toggle("bob", !r);
   }
-  const hp = close ? [pos.him[0], pos.him[1] - 46 * T] : rideTog;
+  // no heart until the first night together
+  const hp = S.day < Y.ts ? null : close ? [pos.him[0], pos.him[1] - 46 * T] : rideTog;
   turtleEls.heart.style.display = hp ? "" : "none";
   if (hp) turtleEls.heart.setAttribute("transform", `translate(${f(hp[0])} ${f(hp[1])}) scale(${T * 0.9})`);
   const cap = $("#caption"),
@@ -853,7 +872,7 @@ function renderNight() {
   const pk = $("#pick");
   if (i < 0) {
     pk.value = "";
-    el.innerHTML = `<div><div class="night-date">${y.year}</div><div class="night-sub">Hasn’t started yet</div></div>
+    el.innerHTML = `<div><div class="night-date">${y.label}</div><div class="night-sub">Hasn’t started yet</div></div>
     <div class="status tog">${y.cfg.start.him === y.cfg.start.me ? "Starting together in " + esc(nameOf(y.cfg.start.him)) : "Starting apart"}</div>
     <div class="who-row">${tIcon("him", 32)}<span><b>${esc(DATA.people.him)}</b> · ${esc(nameOf(y.cfg.start.him))}</span></div><div class="who-row">${tIcon("me", 32)}<span><b>${esc(DATA.people.me)}</b> · ${esc(nameOf(y.cfg.start.me))}</span></div>`;
     $("#readout").textContent = "";
@@ -862,14 +881,14 @@ function renderNight() {
   document.querySelectorAll(`#log [data-day="${i}"]`).forEach((r) => r.classList.add("cur"));
   const h = y.night.him[i],
     m = y.night.me[i],
-    tog = h === m,
+    tog = y.tog[i] != null,
     ms = y.d0 + i * DAY,
     mi = Math.round(milesBetween(h, m) / 10) * 10;
   const when = i > y.today ? " · still ahead" : i === y.today ? " · today" : "",
     legs = y.dayLegs[i];
   if (document.activeElement !== pk) pk.value = iso(i);
-  el.innerHTML = `<div><div class="night-date">${fmt(ms, { month: "long", day: "numeric" })}</div><div class="night-sub">${fmt(ms, { weekday: "long" })}, ${y.year}${when}</div></div>
-    <div class="status${tog ? " tog" : ""}">${tog ? "Together in " + esc(nameOf(h)) : "Apart · " + mi.toLocaleString("en-US") + " miles"}</div>${y.anniv[i] != null ? `<div class="anniv w-both">💜 ${annivLabel(y.anniv[i])}</div>` : ""}
+  el.innerHTML = `<div><div class="night-date">${fmt(ms, { month: "long", day: "numeric" })}</div><div class="night-sub">${fmt(ms, { weekday: "long" })}, ${fmt(ms, { year: "numeric" })}${when}</div></div>
+    <div class="status${tog ? " tog" : ""}">${tog ? "Together in " + esc(nameOf(h)) : h === m ? "Both in " + esc(nameOf(h)) : "Apart · " + mi.toLocaleString("en-US") + " miles"}</div>${y.anniv[i] != null ? `<div class="anniv w-both">💜 ${annivLabel(y.anniv[i])}</div>` : ""}
     <div class="who-row">${tIcon("him", 32)}<span><b>${esc(DATA.people.him)}</b> · ${esc(nameOf(h))}</span></div>
     <div class="who-row">${tIcon("me", 32)}<span><b>${esc(DATA.people.me)}</b> · ${esc(nameOf(m))}</span></div>
     ${legs.length ? `<div class="travel"><div class="eyebrow">Travel that day</div>${legs.map((l) => `<div class="trow">${l.who === "both" ? tIcon("him", 24) + tIcon("me", 24) : tIcon(l.who, 24)}<span>${route(l)}</span>${flightChip(l)}</div>`).join("")}</div>` : ""}
@@ -890,7 +909,7 @@ function goDay(i) {
 }
 function setPlayUI() {
   $("#playIcon").setAttribute("d", S.playing ? "M1 1 H5 V15 H1 Z M9 1 H13 V15 H9 Z" : "M1 1 L13 8 L1 15 Z");
-  $("#playLabel").textContent = S.playing ? "Pause" : S.paused ? "Keep playing" : S.cue ? "Play from here" : "Play the year";
+  $("#playLabel").textContent = S.playing ? "Pause" : S.paused ? "Keep playing" : S.cue ? "Play from here" : Y && Y.cfg.all ? "Play it all" : "Play the year";
   document.querySelectorAll(".jr").forEach((r) => r.classList.toggle("on", +r.dataset.j === S.sel));
   document.querySelectorAll(".jc").forEach((c) => {
     const on = +c.dataset.j === S.sel;
@@ -1121,12 +1140,27 @@ function wireMap() {
 }
 
 /* ---------- start ---------- */
+// Every year joined into one long stretch, for the "All time" tab.
+function allTimeCfg() {
+  const ys = [...DATA.years].sort((a, b) => utc(a.from) - utc(b.from));
+  return {
+    year: "all",
+    all: true,
+    from: ys[0].from,
+    to: ys.reduce((m, y) => (utc(y.to) > utc(m) ? y.to : m), ys[0].to),
+    start: ys[0].start,
+    tagline: ys[ys.length - 1].tagline,
+    journeys: ys.flatMap((y) => y.journeys),
+  };
+}
+const hashOf = (key) => (key === "all" ? "#all" : "#y" + key);
+const keyOfHash = (h) => (h === "#all" ? "all" : +(h.match(/^#y(\d{4})$/) || [])[1] || null);
 function showYear(year) {
-  const cfg = DATA.years.find((y) => y.year === year) || DATA.years[0];
+  const cfg = year === "all" ? allTimeCfg() : DATA.years.find((y) => y.year === year) || DATA.years[0];
   Y = buildYear(cfg);
   renderYear();
   try {
-    if (location.hash !== "#y" + cfg.year) history.replaceState(null, "", "#y" + cfg.year);
+    if (location.hash !== hashOf(cfg.year)) history.replaceState(null, "", hashOf(cfg.year));
   } catch (e) {}
 }
 
@@ -1159,25 +1193,29 @@ function start() {
     .map(
       (y) => `<button class="tab" role="tab" type="button" data-y="${y.year}" aria-selected="false">${y.year}</button>`,
     )
-    .join("");
+    .join("") +
+    (DATA.years.length > 1
+      ? `<button class="tab" role="tab" type="button" data-y="all" aria-selected="false">All time</button>`
+      : "");
   $("#tabs").addEventListener("click", (e) => {
     const b = e.target.closest(".tab");
-    if (b) showYear(+b.dataset.y);
+    if (b) showYear(b.dataset.y === "all" ? "all" : +b.dataset.y);
   });
   wireMap();
   measure();
   const now = new Date().getFullYear(),
     years = DATA.years.map((y) => y.year),
-    hash = +(location.hash.match(/^#y(\d{4})$/) || [])[1];
-  const pick = years.includes(hash)
+    ok = (k) => k === "all" ? years.length > 1 : years.includes(k),
+    hash = keyOfHash(location.hash);
+  const pick = ok(hash)
     ? hash
     : years.includes(now)
       ? now
       : years.filter((y) => y <= now).pop() || years[0];
   showYear(pick);
   addEventListener("hashchange", () => {
-    const h = +(location.hash.match(/^#y(\d{4})$/) || [])[1];
-    if (h && Y && h !== Y.year && years.includes(h)) showYear(h);
+    const h = keyOfHash(location.hash);
+    if (h != null && Y && h !== Y.year && ok(h)) showYear(h);
   });
   $("#play").onclick = () => {
     if (S.playing) pause();

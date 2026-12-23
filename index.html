@@ -38,7 +38,10 @@
         <div>
           <div class="eyebrow" id="eyebrow">Two turtles</div>
           <h1 id="tagline">Two turtles</h1>
-          <div class="tabs"><span id="tabs" role="tablist" aria-label="Year" style="display: contents"></span></div>
+          <div class="tabs">
+            <span id="tabs" role="tablist" aria-label="Year" style="display: contents"></span>
+            <button class="tbtn" id="editOpen" type="button">✎ Edit trips</button>
+          </div>
         </div>
         <div class="tiles" id="tiles"></div>
       </header>
@@ -137,12 +140,79 @@
       </section>
     </div>
 
+    <!-- The "Edit trips" box. Changes show straight away; save them to keep them. -->
+    <div class="editor" id="editor" hidden>
+      <div class="ed-box panel" role="dialog" aria-modal="true" aria-labelledby="edHead">
+        <div class="ed-top">
+          <h2 id="edHead">Edit trips</h2>
+          <button class="zbtn" id="edClose" type="button" aria-label="Close">×</button>
+        </div>
+
+        <form id="legForm" class="ed-form">
+          <div class="eyebrow">Add a leg</div>
+          <label class="wide">Journey <select id="edJourney"></select></label>
+          <div id="edNewBits" class="ed-grid wide" hidden>
+            <label>New journey's name <input id="edTitle" placeholder="Valentine's visit" /></label>
+            <label>Year <select id="edYear"></select></label>
+          </div>
+          <label>Date <input type="date" id="edDate" /></label>
+          <label class="check"><input type="checkbox" id="edNoDate" /> Date not known yet</label>
+          <label>From <select id="edFrom"></select></label>
+          <label>To <select id="edTo"></select></label>
+          <label
+            >How
+            <select id="edBy">
+              <option value="air">Flight</option>
+              <option value="drive">Drive</option>
+              <option value="train">Train</option>
+            </select></label
+          >
+          <label>Who <select id="edWho"></select></label>
+          <label>Flight number or label <input id="edFlight" placeholder="UA 2356 (optional)" /></label>
+          <label>Note <input id="edNote" placeholder="optional" /></label>
+          <button class="play wide" type="submit" style="justify-self: start">Add leg</button>
+          <div id="edLegs" class="wide"></div>
+        </form>
+
+        <details class="ed-place">
+          <summary>Add a new place</summary>
+          <form id="placeForm" class="ed-form">
+            <label>Code <input id="pcCode" placeholder="SEA" maxlength="5" /></label>
+            <label>Name <input id="pcName" placeholder="Seattle" /></label>
+            <label>Latitude <input id="pcLat" inputmode="decimal" placeholder="47.45" /></label>
+            <label>Longitude <input id="pcLon" inputmode="decimal" placeholder="-122.31" /></label>
+            <label>Colour <input type="color" id="pcColor" value="#b9e0ff" /></label>
+            <label
+              >Label side
+              <select id="pcSide">
+                <option value="right">Right</option>
+                <option value="left">Left</option>
+              </select></label
+            >
+            <button class="tbtn" type="submit" style="justify-self: start">Add place</button>
+          </form>
+        </details>
+
+        <p class="ed-msg" id="edMsg" hidden></p>
+        <div class="ed-save">
+          <p id="edCount"></p>
+          <button class="play" id="edSaveLocked" type="button">Save locked file</button>
+          <button class="tbtn" id="edSavePlain" type="button">Save trips.json</button>
+          <p class="fine">
+            The website is only files, so it can't save by itself. Upload the locked file over
+            <b>data/trips.locked.json</b> to keep your changes.
+          </p>
+        </div>
+      </div>
+    </div>
+
     <!-- Order matters: settings and drawings first, then the page logic, then the loader that starts it. -->
     <script src="js/settings.js"></script>
     <script src="js/map-outline.js"></script>
     <script src="js/art.js"></script>
     <script src="js/lock.js"></script>
     <script src="js/engine.js"></script>
+    <script src="js/editor.js"></script>
     <script src="js/loader.js"></script>
   </body>
 </html>

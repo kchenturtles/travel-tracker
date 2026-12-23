@@ -14,6 +14,7 @@
 const LOCKED_FILE = "data/trips.locked.json";
 const PLAIN_FILE = "data/trips.json";
 const REMEMBER_KEY = "two-turtles-password"; // kept only until the tab is closed
+let UNLOCKED_WITH = null; // the password that opened the list, so the editor can lock it again
 
 // Reads a JSON file next to the page. Gives null if it is not there, and
 // stops with a readable message if it is there but has a typo in it.
@@ -81,6 +82,7 @@ function askForPassword(lockedFile) {
     const tryPassword = async (password, quiet) => {
       try {
         const trips = await unlockTrips(lockedFile, password);
+        UNLOCKED_WITH = password;
         try {
           sessionStorage.setItem(REMEMBER_KEY, password);
         } catch (e) {}
@@ -152,5 +154,6 @@ loadTrips()
     $("#gate").hidden = true;
     $("#page").hidden = false;
     start();
+    wireEditor();
   })
   .catch(showProblem);
