@@ -106,11 +106,6 @@
               <div></div>
               <div class="tl-track" id="tkMe"></div>
             </div>
-            <!-- How far apart we were each night, lined up with the timeline above -->
-            <div class="tl-row dist">
-              <div class="tl-name"><span class="dist-ic" aria-hidden="true">↔</span><b>Miles apart</b></div>
-              <div class="tl-track" id="trDist" role="img" aria-label="Miles apart each night"></div>
-            </div>
             <div class="tl-over" id="tlOver">
               <div id="months"></div>
               <div class="todayline" id="todayline" hidden></div>
@@ -131,6 +126,18 @@
             <div id="night" aria-live="polite" style="display: contents"></div>
           </div>
           <div class="panel card" id="stats"></div>
+        </div>
+      </section>
+
+      <!-- How far apart we were each night. Click or drag on it to pick a night. -->
+      <section class="panel dist-card" aria-label="Miles apart">
+        <div class="dist-head">
+          <div class="eyebrow">Miles apart</div>
+          <div class="dist-sum" id="distSum"></div>
+        </div>
+        <div class="dist-plot">
+          <div class="dist-months" id="distMonths"></div>
+          <div class="dist-track" id="trDist" role="img" aria-label="Miles apart each night"></div>
         </div>
       </section>
 

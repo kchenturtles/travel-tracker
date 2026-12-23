@@ -528,7 +528,7 @@ function renderTimeline() {
           : "");
 }
 
-/* ---------- miles-apart graph, under the timeline ---------- */
+/* ---------- miles-apart graph (its own card, under the map) ---------- */
 const miText = (d) => d.toLocaleString("en-US") + " mi";
 // a round number just above the farthest we were apart, for the top of the graph
 function niceTop(v) {
@@ -541,13 +541,25 @@ function renderDist() {
   const y = Y,
     N = y.N,
     K = y.known,
-    el = $("#trDist");
+    el = $("#trDist"),
+    pct = (i) => ((i / N) * 100).toFixed(3) + "%";
+  y.distTop = null;
   if (K < 0) {
     el.innerHTML = "";
+    $("#distMonths").innerHTML = "";
+    $("#distSum").textContent = "";
     return;
   }
-  const top = niceTop(Math.max(0, ...y.dist.slice(0, K + 1)));
+  const known = y.dist.slice(0, K + 1),
+    far = Math.max(0, ...known),
+    top = niceTop(far);
   y.distTop = top;
+  // summary: farthest night, and the average on nights apart
+  const apartMiles = known.filter((d, i) => y.tog[i] == null && d > 0),
+    avg = apartMiles.length ? Math.round(apartMiles.reduce((a, b) => a + b, 0) / apartMiles.length / 10) * 10 : 0;
+  $("#distSum").innerHTML = far
+    ? `<span>Farthest <b>${miText(far)}</b> · ${lDate(known.indexOf(far))}</span><span>Average night apart <b>${miText(avg)}</b></span>`
+    : `<span>Never apart so far 💜</span>`;
   const Yv = (d) => (100 - (d / top) * 100).toFixed(2);
   // a step line: each night is flat across its own day
   const steps = (a, b) => {
@@ -562,34 +574,61 @@ function renderDist() {
       p
         ? `<path class="da${cls}" d="${p.area}"/><path class="dl${cls}" d="${p.line}" vector-effect="non-scaling-stroke"/>`
         : "";
+  // month lines and labels, same as the timeline
+  let lines = "",
+    labs = "";
+  const d0 = new Date(y.d0),
+    narrow = (el.clientWidth || 800) / (N / 30.4) < 44;
+  let cur = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1);
+  if (cur < y.d0) cur = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1);
+  while (cur <= y.d0 + (N - 1) * DAY) {
+    const i = (cur - y.d0) / DAY,
+      jan = new Date(cur).getUTCMonth() === 0,
+      lab =
+        y.cfg.all && jan
+          ? narrow
+            ? "’" + fmt(cur, { year: "2-digit" })
+            : fmt(cur, { year: "numeric" })
+          : fmt(cur, { month: narrow ? "narrow" : "short" }).toUpperCase();
+    lines += `<span class="dist-mline" style="left:${pct(i)}"></span>`;
+    labs += `<span style="left:${pct(i)}">${lab}</span>`;
+    const c = new Date(cur);
+    cur = Date.UTC(c.getUTCFullYear(), c.getUTCMonth() + 1, 1);
+  }
+  $("#distMonths").innerHTML = labs;
   el.innerHTML =
-    `<span class="dist-grid" style="top:0"></span><span class="dist-grid" style="top:50%"></span><span class="dist-axis">${miText(top)}</span>` +
+    lines +
+    `<span class="dist-grid" style="top:0"></span><span class="dist-grid" style="top:50%"></span>` +
+    `<span class="dist-axis" style="top:0">${miText(top)}</span><span class="dist-axis" style="top:50%">${miText(top / 2)}</span>` +
     `<svg viewBox="0 0 ${N} 100" preserveAspectRatio="none" aria-hidden="true">${path(past, "")}${path(ahead, " ahead")}` +
     `<line class="dbase" x1="0" y1="100" x2="${N}" y2="100" vector-effect="non-scaling-stroke"/></svg>` +
-    `<i class="dist-dot" id="distDot" hidden></i><span class="dist-tip" id="distTip" hidden></span>`;
-  invalidate(); // puts the dot back on the line after a redraw
+    `<i class="dist-veil" id="distVeil" hidden></i><i class="dist-cur" id="distCur" hidden></i><i class="dist-dot" id="distDot" hidden></i><span class="dist-tip" id="distTip" hidden></span>`;
+  invalidate(); // puts the cursor back after a redraw
 }
 // what the graph says about one night, in words
 function distWords(i) {
   const d = Y.dist[i];
   return `${lDate(i)} · ${Y.tog[i] != null ? "together" : d === 0 ? "same city" : miText(d) + " apart"}`;
 }
+// called from draw(): moves the graph's cursor and dot to the night on screen
 function placeDistDot(xPct) {
   const dot = $("#distDot");
   if (!dot) return;
-  if (S.day < 0 || Y.distTop == null) {
-    dot.hidden = true;
-    return;
-  }
-  dot.hidden = false;
-  dot.style.left = xPct + "%";
+  const off = S.day < 0 || Y.distTop == null;
+  dot.hidden = $("#distCur").hidden = off;
+  $("#distVeil").hidden = off || !S.playing;
+  if (off) return;
+  dot.style.left = $("#distCur").style.left = $("#distVeil").style.left = xPct + "%";
   dot.style.top = (100 - (Y.dist[S.day] / Y.distTop) * 100).toFixed(2) + "%";
 }
+const distDayAt = (e) => {
+  const r = $("#trDist").getBoundingClientRect();
+  return clamp((e.clientX - r.left) / r.width, 0, 0.9999);
+};
 function showDistTip(e) {
   const tip = $("#distTip");
   if (!tip || Y.known < 0) return;
-  const r = $("#trDist").getBoundingClientRect(),
-    f = clamp((e.clientX - r.left) / r.width, 0, 0.9999),
+  const f = distDayAt(e),
     i = Math.floor(f * Y.N);
   if (i > Y.known) {
     tip.hidden = true;
@@ -600,6 +639,30 @@ function showDistTip(e) {
   tip.style.left = (f * 100).toFixed(2) + "%";
   // keep the tip inside the graph at both ends
   tip.style.transform = `translateX(${f < 0.12 ? "0" : f > 0.88 ? "-100%" : "-50%"})`;
+}
+// click or drag on the graph to pick a night, hover to read it
+function wireDist() {
+  const el = $("#trDist");
+  let drag = false;
+  const go = (e) => goDay(Math.floor(distDayAt(e) * Y.N));
+  el.addEventListener("pointerdown", (e) => {
+    if (Y.known < 0) return;
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    drag = true;
+    go(e);
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (drag) go(e);
+    showDistTip(e);
+  });
+  const up = () => (drag = false);
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+  el.addEventListener("pointerleave", () => {
+    const tip = $("#distTip");
+    if (tip) tip.hidden = true;
+  });
 }
 
 function sinceHTML() {
@@ -1333,12 +1396,8 @@ function start() {
   });
   sc.addEventListener("pointermove", (e) => {
     if (sc.dataset.drag) scAt(e);
-    if (!sc.disabled) showDistTip(e);
   });
-  sc.addEventListener("pointerleave", () => {
-    const tip = $("#distTip");
-    if (tip) tip.hidden = true;
-  });
+  wireDist();
   const scUp = () => {
     delete sc.dataset.drag;
   };

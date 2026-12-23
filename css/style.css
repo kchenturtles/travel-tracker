@@ -1445,41 +1445,80 @@ input:focus-visible,
   }
 }
 
-/* ---------- Miles-apart graph under the timeline ---------- */
-.tl-row.dist {
-  margin-top: 22px;
+/* ---------- Miles-apart card ---------- */
+.dist-card {
+  padding: 22px 24px 20px;
 }
-.tl-row.dist .tl-track {
-  height: 56px;
+.dist-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 14px;
 }
-.dist-ic {
-  font-size: 15px;
+.dist-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: 13.5px;
   color: var(--mute);
-  width: 20px;
-  text-align: center;
 }
-#trDist svg {
+.dist-sum b {
+  color: var(--ink);
+}
+.dist-plot {
+  /* room on the right for the mile labels */
+  padding-right: 62px;
+}
+.dist-months {
+  position: relative;
+  height: 18px;
+}
+.dist-months span {
+  position: absolute;
+  top: 0;
+  padding-left: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.dist-track {
+  position: relative;
+  height: 120px;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.dist-track svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   overflow: visible;
 }
-#trDist .da {
-  fill: var(--line);
+.dist-track .da {
+  fill: var(--tog-tint);
 }
-#trDist .dl {
+.dist-track .dl {
   fill: none;
-  stroke: var(--soft);
+  stroke: var(--tog);
   stroke-width: 2;
   stroke-linejoin: round;
 }
-#trDist .ahead {
+.dist-track .ahead {
   opacity: 0.45;
 }
-#trDist .dbase {
+.dist-track .dbase {
   stroke: var(--line2);
   stroke-width: 1;
+}
+.dist-mline {
+  position: absolute;
+  top: -18px;
+  bottom: 0;
+  border-left: 2px dotted var(--line2);
 }
 .dist-grid {
   position: absolute;
@@ -1489,25 +1528,41 @@ input:focus-visible,
 }
 .dist-axis {
   position: absolute;
-  right: 0;
-  top: -17px;
+  left: calc(100% + 8px);
+  transform: translateY(-50%);
   font-family: var(--mono);
   font-size: 11px;
   color: var(--dim);
+  white-space: nowrap;
+}
+.dist-veil {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  background: var(--veil);
+}
+.dist-cur {
+  position: absolute;
+  top: -6px;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
 }
 .dist-dot {
   position: absolute;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--tog-ink);
   border: 2px solid var(--panel);
   transform: translate(-50%, -50%);
   z-index: 1;
 }
 .dist-tip {
   position: absolute;
-  top: -30px;
+  top: -34px;
   padding: 3px 9px;
   border-radius: 9px;
   background: var(--ink);
@@ -1517,4 +1572,12 @@ input:focus-visible,
   white-space: nowrap;
   z-index: 2;
   pointer-events: none;
+}
+@media (max-width: 640px) {
+  .dist-card {
+    padding: 18px 16px 16px;
+  }
+  .dist-track {
+    height: 96px;
+  }
 }
