@@ -34,7 +34,7 @@ const BYLABEL = { air: "flight", drive: "drive", train: "train" };
 let GEO,
   DATA,
   Y = null;
-const S = { day: -1, ms: null, playing: false, paused: false, playTo: 0, speed: 1, sel: null, auto: false };
+const S = { day: -1, ms: null, playing: false, paused: false, cue: false, playTo: 0, speed: 1, sel: null, auto: false };
 const V = { k: 1, tx: 0, ty: 0, fit: 1, cw: 0, ch: 0, preset: "all" };
 const openCards = new Set();
 
@@ -414,6 +414,7 @@ function renderYear() {
   S.ms = null;
   S.playing = false;
   S.paused = false;
+  S.cue = false;
   S.day = y.known < 0 ? -1 : clamp(y.today < 0 ? y.known : y.today, 0, y.known);
   $("#scrub").max = Math.max(0, y.N - 1);
   $("#scrub").disabled = y.known < 0;
@@ -879,11 +880,15 @@ function goDay(i) {
   if (Y.known < 0) return;
   stop();
   S.day = clamp(i, 0, Y.known);
+  // Remember this spot so the play button picks up from here
+  // (unless it is the last day, where there is nothing left to play).
+  S.cue = S.day < Y.known;
+  setPlayUI();
   draw();
 }
 function setPlayUI() {
   $("#playIcon").setAttribute("d", S.playing ? "M1 1 H5 V15 H1 Z M9 1 H13 V15 H9 Z" : "M1 1 L13 8 L1 15 Z");
-  $("#playLabel").textContent = S.playing ? "Pause" : S.paused ? "Keep playing" : "Play the year";
+  $("#playLabel").textContent = S.playing ? "Pause" : S.paused ? "Keep playing" : S.cue ? "Play from here" : "Play the year";
   document.querySelectorAll(".jr").forEach((r) => r.classList.toggle("on", +r.dataset.j === S.sel));
   document.querySelectorAll(".jc").forEach((c) => {
     const on = +c.dataset.j === S.sel;
@@ -898,6 +903,7 @@ function stop() {
   const was = S.playing || S.paused;
   S.playing = false;
   S.paused = false;
+  S.cue = false;
   S.ms = null;
   setPlayUI();
   if (was && S.auto && autoKey && autoKey !== "all") zoomToBox(GEO.presets.all, "all", 900);
@@ -915,11 +921,14 @@ function play(from, to) {
   if (from != null) {
     S.day = from;
     S.ms = 0;
+  } else if (S.cue) {
+    S.ms = 0;
   } else if (!S.paused || S.ms == null) {
     S.day = 0;
     S.ms = 0;
   }
   S.paused = false;
+  S.cue = false;
   S.playing = true;
   lastT = performance.now();
   setPlayUI();
