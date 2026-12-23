@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Two turtles travel map</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fredoka:wght@400;500;600&family=Nunito:wght@400;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <!-- Shown only when the page needs a password, or needs you to choose the trip list -->
+    <div class="gate" id="gate" hidden>
+      <form class="gate-box panel" id="gateForm">
+        <h2 id="gateTitle"></h2>
+        <p id="gateText"></p>
+        <input
+          type="password"
+          id="gatePass"
+          placeholder="Password"
+          autocomplete="current-password"
+          aria-label="Password"
+          hidden
+        />
+        <input type="file" id="gateFile" accept=".json,application/json" aria-label="Choose trips.json" hidden />
+        <button class="play" type="submit" id="gateGo" hidden>Unlock</button>
+        <p class="gate-err" id="gateErr" hidden></p>
+      </form>
+    </div>
+
+    <div class="wrap" id="page" hidden>
+      <header class="top">
+        <div>
+          <div class="eyebrow" id="eyebrow">Two turtles</div>
+          <h1 id="tagline">Two turtles</h1>
+          <div class="tabs"><span id="tabs" role="tablist" aria-label="Year" style="display: contents"></span></div>
+        </div>
+        <div class="tiles" id="tiles"></div>
+      </header>
+
+      <section class="stage" aria-label="Map and timeline">
+        <div class="panel left">
+          <div class="mapwrap" id="mapwrap">
+            <svg id="map" role="img" aria-label="Map of the year’s journeys">
+              <g id="vp"></g>
+              <g id="gTrails"></g>
+              <g id="gChev"></g>
+              <g id="gPlaces"></g>
+              <g id="gTags"></g>
+              <g id="gTurtles"></g>
+              <g id="gVeh"></g>
+              <g id="gBub"></g>
+            </svg>
+            <div class="mapui presets" id="presets">
+              <button class="chip" data-v="all" type="button">Whole map</button>
+              <button class="chip" data-v="northeast" type="button">Northeast</button>
+              <button class="chip" data-v="west" type="button">West</button>
+              <button class="chip" data-v="hawaii" type="button">Hawaii</button>
+            </div>
+            <div class="mapui zoom">
+              <button class="zbtn" id="zin" type="button" aria-label="Zoom in">+</button>
+              <button class="zbtn" id="zout" type="button" aria-label="Zoom out">−</button>
+            </div>
+            <div class="caption" id="caption" hidden></div>
+          </div>
+          <div class="legend" id="legend"></div>
+          <div class="transport">
+            <button class="play" id="play" type="button">
+              <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true">
+                <path id="playIcon" d="M1 1 L13 8 L1 15 Z" fill="currentColor" /></svg
+              ><span id="playLabel">Play the year</span>
+            </button>
+            <button class="tbtn" id="speed" type="button" aria-label="Playback speed">Speed 1×</button>
+            <button class="tbtn" id="auto" type="button" aria-pressed="false">Auto zoom off</button>
+            <button class="tbtn" id="toToday" type="button">Today</button>
+            <span class="readout" id="readout"></span>
+          </div>
+          <div class="tl" id="tl">
+            <div class="tl-row ticks">
+              <div></div>
+              <div class="tl-track" id="tkHim"></div>
+            </div>
+            <div class="tl-row">
+              <div class="tl-name" id="nmHim"></div>
+              <div class="tl-track" id="trHim"></div>
+            </div>
+            <div class="tl-row tog">
+              <div class="tl-name">
+                <span class="sw b-both" style="border-radius: 6px; margin: 0 8px"></span><b>Together</b>
+              </div>
+              <div class="tl-track" id="trTog"></div>
+            </div>
+            <div class="tl-row">
+              <div class="tl-name" id="nmMe"></div>
+              <div class="tl-track" id="trMe"></div>
+            </div>
+            <div class="tl-row ticks">
+              <div></div>
+              <div class="tl-track" id="tkMe"></div>
+            </div>
+            <div class="tl-over" id="tlOver">
+              <div id="months"></div>
+              <div class="todayline" id="todayline" hidden></div>
+              <div class="veil" id="veil" hidden></div>
+              <div class="cursor" id="cursor"></div>
+              <input id="scrub" type="range" min="0" max="0" step="1" value="0" aria-label="Pick a night" />
+            </div>
+          </div>
+          <div class="tl-note" id="tlNote"></div>
+        </div>
+
+        <div class="side">
+          <div class="panel card">
+            <div class="night-head">
+              <span class="eyebrow">On this night</span
+              ><input type="date" id="pick" class="pick" aria-label="Pick a day to look at" />
+            </div>
+            <div id="night" aria-live="polite" style="display: contents"></div>
+          </div>
+          <div class="panel card" id="stats"></div>
+        </div>
+      </section>
+
+      <section aria-label="Journeys">
+        <div class="sec-head"><h2>The journeys</h2></div>
+        <div class="cards" id="cards"></div>
+      </section>
+
+      <section aria-label="Journey log">
+        <div class="sec-head"><h2>Journey log</h2></div>
+        <div class="panel" id="log"></div>
+      </section>
+    </div>
+
+    <!-- Order matters: settings and drawings first, then the page logic, then the loader that starts it. -->
+    <script src="js/settings.js"></script>
+    <script src="js/map-outline.js"></script>
+    <script src="js/art.js"></script>
+    <script src="js/lock.js"></script>
+    <script src="js/engine.js"></script>
+    <script src="js/loader.js"></script>
+  </body>
+</html>

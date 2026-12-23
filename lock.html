@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lock the trip list</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fredoka:wght@400;500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .lock { max-width: 560px; margin: 0 auto; padding: 48px 20px; display: flex; flex-direction: column; gap: 20px; }
+  .lock h1 { margin: 0; font-family: var(--serif); font-weight: 600; font-size: 40px; line-height: 1.1; }
+  .lock label { display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
+  .lock input { font: inherit; color: var(--ink); background: var(--panel); border: 2px solid var(--line2); border-radius: 14px; padding: 10px 12px; }
+  .lock ol { margin: 0; padding-left: 20px; color: var(--mute); display: flex; flex-direction: column; gap: 6px; }
+  .lock .msg { font-weight: 700; }
+</style>
+</head>
+<body>
+<!--
+  LOCK THE TRIP LIST
+  Open this page on your own computer (double-click it). It turns data/trips.json
+  into data/trips.locked.json, which only opens with the password you choose.
+  Nothing you choose or type here leaves your computer.
+-->
+<main class="lock">
+  <h1>Lock the trip list</h1>
+  <form class="panel card" id="lockForm">
+    <label>Your trip list (data/trips.json)
+      <input type="file" id="tripsFile" accept=".json,application/json" required>
+    </label>
+    <label>Password
+      <input type="password" id="pass1" autocomplete="new-password" minlength="8" required>
+    </label>
+    <label>Password again
+      <input type="password" id="pass2" autocomplete="new-password" minlength="8" required>
+    </label>
+    <button class="play" type="submit" style="align-self: flex-start">Make the locked file</button>
+    <p class="msg" id="msg" hidden></p>
+    <a class="tbtn" id="save" download="trips.locked.json" style="align-self: flex-start" hidden>Save trips.locked.json</a>
+  </form>
+  <ol>
+    <li>Save the file it makes into the <b>data</b> folder, as <b>trips.locked.json</b>.</li>
+    <li>Put the website online <b>without</b> data/trips.json. Keep that plain file only on your computer.</li>
+    <li>Each time you change trips.json, come back here and make a new locked file.</li>
+    <li>A longer password is harder to guess. If you forget it, the plain trips.json on your computer is the only copy.</li>
+  </ol>
+</main>
+
+<script src="js/lock.js"></script>
+<script>
+  'use strict';
+  const el = (id) => document.getElementById(id);
+  const say = (text) => { el('msg').textContent = text; el('msg').hidden = false; };
+
+  el('lockForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    el('save').hidden = true;
+    if (el('pass1').value !== el('pass2').value) return say('The two passwords are not the same.');
+    let trips;
+    try {
+      trips = JSON.parse(await el('tripsFile').files[0].text());
+    } catch (e) {
+      return say('That file has a typo in it, so it could not be read: ' + e.message);
+    }
+    if (trips.locked) return say('That file is already locked. Choose the plain trips.json.');
+    const lockedFile = await lockTrips(trips, el('pass1').value);
+    await unlockTrips(lockedFile, el('pass1').value); // check it opens again before handing it over
+    const blob = new Blob([JSON.stringify(lockedFile)], { type: 'application/json' });
+    el('save').href = URL.createObjectURL(blob);
+    el('save').hidden = false;
+    say('Locked. Save the file below into the data folder.');
+  });
+</script>
+</body>
+</html>
