@@ -135,6 +135,8 @@
         </div>
 
         <div class="side">
+          <!-- Countdown to the next night together (from planned trips, or a date set in Edit trips) -->
+          <div class="panel card count" id="countdown" aria-live="off"></div>
           <div class="panel card">
             <div class="night-head">
               <span class="eyebrow">On this night</span
@@ -207,6 +209,21 @@
               </select></label
             >
             <button class="tbtn" type="submit" style="justify-self: start">Add place</button>
+          </form>
+        </details>
+
+        <details class="ed-place">
+          <summary>Set the next time together</summary>
+          <form id="nextForm" class="ed-form">
+            <label class="wide"
+              >Date (and time, if you know it)
+              <input type="datetime-local" id="edNext" />
+            </label>
+            <p class="fine wide" id="edNextNow" style="margin: 0"></p>
+            <div class="wide" style="display: flex; gap: 10px; flex-wrap: wrap">
+              <button class="tbtn" type="submit">Set the countdown</button>
+              <button class="tbtn" type="button" id="edNextClear">Use planned trips instead</button>
+            </div>
           </form>
         </details>
 
