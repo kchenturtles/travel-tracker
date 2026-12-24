@@ -66,11 +66,6 @@ function fillEditor() {
     ? `${editCount} change${editCount > 1 ? "s" : ""} not saved yet. Save before you close the tab.`
     : "No changes yet.";
   $("#edSaveLocked").hidden = !UNLOCKED_WITH;
-  $("#edNextNow").textContent = DATA.next_together
-    ? `Set to ${DATA.next_together.replace("T", " at ")}.`
-    : "Not set, so the countdown uses your planned trips.";
-  if (DATA.next_together && !$("#edNext").value)
-    $("#edNext").value = DATA.next_together.includes("T") ? DATA.next_together : DATA.next_together + "T00:00";
 }
 
 // Shows the new-journey fields or the chosen journey's legs.
@@ -209,23 +204,6 @@ function addPlace(e) {
   edSay(`Added ${name} (${code}). It is now in the From and To lists.`);
 }
 
-// The countdown's date. Without one, the countdown uses the planned trips.
-function setNext(e) {
-  e.preventDefault();
-  const v = $("#edNext").value; // "2026-12-31T15:00"
-  if (!v) return edSay("Pick a date first.", true);
-  const before = DATA.next_together;
-  DATA.next_together = v.endsWith("T00:00") ? v.slice(0, 10) : v;
-  if (commit(() => (DATA.next_together = before))) edSay("Countdown set.");
-}
-function clearNext() {
-  if (!DATA.next_together) return edSay("The countdown already uses your planned trips.");
-  const before = DATA.next_together;
-  delete DATA.next_together;
-  $("#edNext").value = "";
-  if (commit(() => (DATA.next_together = before))) edSay("The countdown uses your planned trips again.");
-}
-
 function download(obj, filename) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, obj.locked ? 0 : 1)], { type: "application/json" }));
@@ -264,8 +242,6 @@ function wireEditor() {
   });
   $("#legForm").addEventListener("submit", addLeg);
   $("#placeForm").addEventListener("submit", addPlace);
-  $("#nextForm").addEventListener("submit", setNext);
-  $("#edNextClear").onclick = clearNext;
   $("#edJourney").addEventListener("change", () => {
     delete $("#edFrom").dataset.touched;
     syncEditor();

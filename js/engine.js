@@ -424,7 +424,6 @@ function renderYear() {
   openCards.clear();
   renderTimeline();
   renderStats();
-  renderCountdown();
   renderCards();
   renderLog();
   S.sel = null;
@@ -669,63 +668,6 @@ function wireDist() {
     const tip = $("#distTip");
     if (tip) tip.hidden = true;
   });
-}
-
-/* ---------- countdown to the next night together ---------- */
-// Uses DATA.next_together ("2026-12-31" or "2026-12-31T15:00", local time) when it is
-// still ahead; otherwise the first planned night together in the trip list.
-let countdownT = 0;
-function nextTogether() {
-  const now = Date.now();
-  if (DATA.next_together) {
-    const [d, t] = DATA.next_together.split("T"),
-      [Y4, M, D] = d.split("-").map(Number),
-      [h, m] = (t || "0:0").split(":").map(Number),
-      at = new Date(Y4, M - 1, D, h, m).getTime();
-    if (at > now) return { at, set: true, timed: !!t };
-  }
-  // look through every year at once
-  const y = DATA.years.length > 1 ? buildYear(allTimeCfg()) : buildYear(DATA.years[0]);
-  const t = y.today;
-  if (t >= 0 && t < y.N && y.tog[t] != null) return { now: true, where: y.tog[t] };
-  for (let i = Math.max(t + 1, 0); i <= y.known; i++)
-    if (y.tog[i] != null) {
-      const d = new Date(y.d0 + i * DAY);
-      return { at: new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime(), where: y.tog[i] };
-    }
-  return null;
-}
-function renderCountdown() {
-  const el = $("#countdown");
-  if (!el) return;
-  const n = nextTogether();
-  clearInterval(countdownT);
-  if (!n) {
-    el.innerHTML = `<span class="eyebrow">Next time together</span><div class="fine">Nothing planned yet. Add the trip, or set a date in <b>✎ Edit trips</b>.</div>`;
-    return;
-  }
-  if (n.now) {
-    el.innerHTML = `<span class="eyebrow">Next time together</span><div class="count-now">Together right now 💜</div><div class="fine">In ${esc(nameOf(n.where))}</div>`;
-    return;
-  }
-  const when = new Date(n.at).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }),
-    time = n.timed ? " · " + new Date(n.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
-  el.innerHTML = `<span class="eyebrow">Next time together</span>
-    <div class="count-clock" id="countClock"></div>
-    <div class="fine"><b>${when}</b>${time}${n.where ? " · " + esc(nameOf(n.where)) : ""}<br>${n.set ? "The date you set" : "From your planned trips"}</div>`;
-  const unit = (v, w) => `<span><b>${v}</b>${w}</span>`;
-  const tick = () => {
-    const left = Math.max(0, n.at - Date.now());
-    if (!left) return renderCountdown(); // the moment came: work out the next one
-    const s = Math.floor(left / 1000);
-    $("#countClock").innerHTML =
-      unit(Math.floor(s / 86400), "days") +
-      unit(Math.floor((s % 86400) / 3600), "hrs") +
-      unit(Math.floor((s % 3600) / 60), "min") +
-      unit(String(s % 60).padStart(2, "0"), "sec");
-  };
-  tick();
-  countdownT = setInterval(tick, 1000);
 }
 
 function sinceHTML() {
