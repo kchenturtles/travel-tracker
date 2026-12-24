@@ -1446,15 +1446,10 @@ input:focus-visible,
 }
 
 /* ---------- Miles-apart card ---------- */
-.leftcol {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  min-width: 0;
-}
 .dist-card {
-  /* same side padding and label column as the timeline, so the days line up */
-  padding: 22px 20px 20px;
+  /* inside the map card, under the timeline: same side padding and label column, so the days line up */
+  padding: 20px 20px 22px;
+  border-top: 2px dashed var(--line);
   --lab: 126px;
 }
 .dist-head {
