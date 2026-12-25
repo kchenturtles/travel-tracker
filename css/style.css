@@ -1408,6 +1408,26 @@ input:focus-visible,
   padding: 4px 10px;
   font-size: 12px;
 }
+/* the leg being edited right now */
+.ed-leg.on {
+  background: var(--tog-tint);
+  border-radius: 8px;
+  padding-left: 8px;
+  padding-right: 4px;
+}
+.ed-rename,
+.ed-actions {
+  display: flex;
+  gap: 10px;
+  align-items: end;
+}
+.ed-rename[hidden],
+.ed-actions [hidden] {
+  display: none;
+}
+.ed-rename label {
+  flex: 1;
+}
 .ed-place summary {
   cursor: pointer;
   font-weight: 800;

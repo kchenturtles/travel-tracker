@@ -164,11 +164,15 @@
         </div>
 
         <form id="legForm" class="ed-form">
-          <div class="eyebrow">Add a leg</div>
+          <div class="eyebrow" id="edMode">Add a leg</div>
           <label class="wide">Journey <select id="edJourney"></select></label>
           <div id="edNewBits" class="ed-grid wide" hidden>
             <label>New journey's name <input id="edTitle" placeholder="Valentine's visit" /></label>
             <label>Year <select id="edYear"></select></label>
+          </div>
+          <div id="edRenameBits" class="ed-rename wide" hidden>
+            <label>Journey name <input id="edJName" /></label>
+            <button class="tbtn" id="edRename" type="button">Rename</button>
           </div>
           <label>Date <input type="date" id="edDate" /></label>
           <label class="check"><input type="checkbox" id="edNoDate" /> Date not known yet</label>
@@ -185,7 +189,10 @@
           <label>Who <select id="edWho"></select></label>
           <label>Flight number or label <input id="edFlight" placeholder="UA 2356 (optional)" /></label>
           <label>Note <input id="edNote" placeholder="optional" /></label>
-          <button class="play wide" type="submit" style="justify-self: start">Add leg</button>
+          <div class="ed-actions wide">
+            <button class="play" id="edSubmit" type="submit">Add leg</button>
+            <button class="tbtn" id="edCancel" type="button" hidden>Cancel editing</button>
+          </div>
           <div id="edLegs" class="wide"></div>
         </form>
 

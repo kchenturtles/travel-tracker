@@ -3,7 +3,8 @@
   EDITOR
   ------
   The "Edit trips" box: add a leg (to a journey you have, or a new one),
-  take a leg out, or add a place, all from the page itself.
+  change or take out a leg, rename a journey, or add a place, all from
+  the page itself.
 
   The website is only files, so it cannot save changes by itself. Edits
   show on the map straight away but only last until the tab is closed.
@@ -11,6 +12,8 @@
   over data/trips.locked.json (or "Save trips.json" for the plain copy).
 */
 let editCount = 0;
+// The leg being changed, as {yi, ji, li}, or null when adding a new one.
+let editing = null;
 
 function openEditor() {
   fillEditor();
@@ -18,6 +21,7 @@ function openEditor() {
   $("#edDate").focus();
 }
 function closeEditor() {
+  stopEditing();
   $("#editor").hidden = true;
 }
 function edSay(text, bad) {
@@ -75,6 +79,7 @@ function syncEditor() {
     noDate = $("#edNoDate").checked;
   $("#edDate").disabled = noDate;
   $("#edNewBits").hidden = !isNew;
+  $("#edRenameBits").hidden = isNew;
   if (isNew && !noDate) {
     const y = yearForDate($("#edDate").value);
     if (y) $("#edYear").value = String(DATA.years.indexOf(y));
@@ -86,17 +91,19 @@ function syncEditor() {
   }
   const [yi, ji] = v.split(":").map(Number),
     J = DATA.years[yi].journeys[ji];
+  if (document.activeElement !== $("#edJName")) $("#edJName").value = J.title;
+  const on = (li) => editing && editing.yi === yi && editing.ji === ji && editing.li === li;
   list.innerHTML =
     `<div class="eyebrow" style="font-size:11px">Legs in this journey</div>` +
     J.legs
       .map(
         (l, li) =>
-          `<div class="ed-leg"><span class="d">${l.date || "tbd"}</span><span>${esc(l.from)} → ${esc(l.to)} · ${esc(l.who === "both" ? "both" : DATA.people[l.who])} · ${esc(l.flight || BYLABEL[l.by])}</span><button type="button" class="tbtn" data-del="${li}" aria-label="Remove this leg">Remove</button></div>`,
+          `<div class="ed-leg${on(li) ? " on" : ""}"><span class="d">${l.date || "tbd"}</span><span>${esc(l.from)} → ${esc(l.to)} · ${esc(l.who === "both" ? "both" : DATA.people[l.who])} · ${esc(l.flight || BYLABEL[l.by])}${l.note ? " · <i>" + esc(l.note) + "</i>" : ""}</span><button type="button" class="tbtn" data-edit="${li}" aria-label="Change this leg">${on(li) ? "Editing" : "Edit"}</button><button type="button" class="tbtn" data-del="${li}" aria-label="Remove this leg">Remove</button></div>`,
       )
       .join("");
   // fill "from" with where the journey left off, a handy default
   const last = J.legs[J.legs.length - 1];
-  if (last && !$("#edFrom").dataset.touched) $("#edFrom").value = last.to;
+  if (last && !editing && !$("#edFrom").dataset.touched) $("#edFrom").value = last.to;
 }
 
 // Puts a leg into its journey in date order (legs must be in the order they happened).
@@ -136,6 +143,7 @@ function addLeg(e) {
   if (!noDate && !date) return edSay("Pick a date, or tick “Date not known yet”.", true);
   if (leg.from === leg.to) return edSay("From and to are the same place.", true);
   let yi, J, undo;
+  if (editing) return saveEdit(leg, noDate);
   if (v === "new") {
     const title = $("#edTitle").value.trim();
     if (!title) return edSay("Give the new journey a name.", true);
@@ -167,7 +175,83 @@ function addLeg(e) {
   edSay(`Added ${leg.from} → ${leg.to}${date ? " on " + date : ""}.`);
 }
 
+// Loads a leg into the form so it can be changed.
+function startEdit(li) {
+  const [yi, ji] = $("#edJourney").value.split(":").map(Number),
+    l = DATA.years[yi].journeys[ji].legs[li];
+  editing = { yi, ji, li };
+  $("#edNoDate").checked = !l.date;
+  if (l.date) $("#edDate").value = l.date;
+  $("#edFrom").value = l.from;
+  $("#edFrom").dataset.touched = "1";
+  $("#edTo").value = l.to;
+  $("#edBy").value = l.by;
+  $("#edWho").value = l.who;
+  $("#edFlight").value = l.flight || "";
+  $("#edNote").value = l.note || "";
+  $("#edMode").textContent = `Change leg: ${l.from} → ${l.to}`;
+  $("#edSubmit").textContent = "Save changes";
+  $("#edCancel").hidden = false;
+  edSay("");
+  syncEditor();
+  $("#edMode").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  $("#edDate").disabled ? $("#edFrom").focus() : $("#edDate").focus();
+}
+
+// Back to adding new legs, with the form cleared.
+function stopEditing() {
+  if (!editing) return;
+  editing = null;
+  $("#edMode").textContent = "Add a leg";
+  $("#edSubmit").textContent = "Add leg";
+  $("#edCancel").hidden = true;
+  $("#edFlight").value = "";
+  $("#edNote").value = "";
+  $("#edNoDate").checked = false;
+  delete $("#edFrom").dataset.touched;
+  syncEditor();
+}
+
+// Swaps the leg being edited for the form's version, keeping date order.
+function saveEdit(fresh, noDate) {
+  const { yi, ji, li } = editing,
+    Yr = DATA.years[yi],
+    J = Yr.journeys[ji],
+    old = J.legs[li],
+    leg = { ...old, ...fresh };
+  if (!fresh.flight) delete leg.flight;
+  if (!fresh.note) delete leg.note;
+  if (noDate) leg.date = null;
+  if (leg.date && (utc(leg.date) < utc(Yr.from) || utc(leg.date) > utc(Yr.to)))
+    return edSay(`${leg.date} is outside ${Yr.year} (${Yr.from} to ${Yr.to}). Remove it and add it to a journey in the right year.`, true);
+  if (JSON.stringify(leg) === JSON.stringify(old)) return edSay("Nothing changed.");
+  const before = J.legs.slice();
+  J.legs.splice(li, 1);
+  insertLeg(J, leg);
+  editing = null; // so the list redraws without a highlight
+  if (!commit(() => (J.legs = before))) {
+    editing = { yi, ji, li };
+    syncEditor();
+    return;
+  }
+  editing = { yi, ji, li: 0 };
+  stopEditing();
+  edSay(`Saved your changes to ${leg.from} → ${leg.to}${leg.date ? " on " + leg.date : ""}.`);
+}
+
+function renameJourney() {
+  const [yi, ji] = $("#edJourney").value.split(":").map(Number),
+    J = DATA.years[yi].journeys[ji],
+    title = $("#edJName").value.trim(),
+    was = J.title;
+  if (!title) return edSay("A journey needs a name.", true);
+  if (title === was) return edSay("That is already its name.");
+  J.title = title;
+  if (commit(() => (J.title = was))) edSay(`Renamed “${was}” to “${title}”.`);
+}
+
 function removeLeg(li) {
+  stopEditing();
   const [yi, ji] = $("#edJourney").value.split(":").map(Number),
     js = DATA.years[yi].journeys,
     J = js[ji],
@@ -243,15 +327,29 @@ function wireEditor() {
   $("#legForm").addEventListener("submit", addLeg);
   $("#placeForm").addEventListener("submit", addPlace);
   $("#edJourney").addEventListener("change", () => {
+    stopEditing();
     delete $("#edFrom").dataset.touched;
     syncEditor();
+  });
+  $("#edCancel").onclick = () => {
+    stopEditing();
+    edSay("");
+  };
+  $("#edRename").onclick = renameJourney;
+  $("#edJName").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      renameJourney();
+    }
   });
   $("#edDate").addEventListener("change", syncEditor);
   $("#edNoDate").addEventListener("change", syncEditor);
   $("#edFrom").addEventListener("change", (e) => (e.target.dataset.touched = "1"));
   $("#edLegs").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-del]");
+    const b = e.target.closest("[data-del]"),
+      ed = e.target.closest("[data-edit]");
     if (b) removeLeg(+b.dataset.del);
+    if (ed) startEdit(+ed.dataset.edit);
   });
   $("#edSaveLocked").onclick = () => saveLocked().catch((e) => edSay("Could not lock it: " + e.message, true));
   $("#edSavePlain").onclick = savePlain;

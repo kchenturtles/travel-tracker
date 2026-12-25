@@ -26,7 +26,8 @@ from this folder.
 ## Updating trips
 
 The quickest way is the **✎ Edit trips** button on the page. It can add a leg
-(to a journey you have, or a new one), remove a leg, and add a place. Changes
+(to a journey you have, or a new one), change or remove a leg, rename a
+journey, and add a place. Changes
 show straight away but only last until the tab is closed. To keep them, press
 **Save locked file** and upload it over `data/trips.locked.json`.
 
